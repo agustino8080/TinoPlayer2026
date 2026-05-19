@@ -1,0 +1,7 @@
+m3u-player-pro/
+│
+├── index.html          # Página principal
+├── app.js              # Lógica de la aplicación
+├── manifest.json       # Configuración PWA
+├── sw.js              # Service Worker (caché offline)
+└── README.md          # Instrucciones de uso

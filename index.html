@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Reproductor M3U profesional para IPTV. Carga listas desde URL o archivo local.">
+  <title>M3U Player Pro</title>
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+  
+  <!-- Iconos desde CDN -->
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
+  
+  <!-- Fuentes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+  
+  <!-- HLS.js -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #fff;
+      background-image: url('https://d2u1z1lopyfwlx.cloudfront.net/thumbnails/7f65ef9d-4bdf-595d-a5fe-0fd9c94cde18/6f3783c7-2683-5ac4-b6e6-d53822846aca.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      min-height: 100vh;
+      padding: clamp(12px, 3vw, 24px);
+      overflow-x: hidden;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      body {
+        background-attachment: scroll;
+      }
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: -1;
+    }
+
+    .container, .load-section {
+      max-width: 1200px;
+      margin: 0 auto 20px auto;
+      background: rgba(0, 0, 0, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: clamp(14px, 2.5vw, 20px);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        grid-template-columns: 1fr 2fr;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .container {
+        grid-template-columns: 1fr 2fr 1fr;
+      }
+    }
+
+    #playlist-container {
+      max-height: clamp(280px, 50vh, 520px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #playlist-container strong {
+      display: block;
+      margin-bottom: 12px;
+      font-size: clamp(14px, 2vw, 16px);
+      text-align: center;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      padding-bottom: 8px;
+    }
+
+    .playlist-item {
+      cursor: pointer;
+      padding: 12px;
+      border-radius: 8px;
+      transition: all 0.25s ease;
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      position: relative;
+    }
+
+    .playlist-item.offline {
+      opacity: 0.5;
+      border-left: 3px solid #dc3545;
+    }
+
+    .playlist-item.online {
+      border-left: 3px solid #28a745;
+    }
+
+    .playlist-item.checking {
+      border-left: 3px solid #ffc107;
+    }
+
+    .status-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+
+    .status-badge.offline {
+      background: #dc3545;
+      color: white;
+    }
+
+    .status-badge.online {
+      background: #28a745;
+      color: white;
+    }
+
+    .status-badge.checking {
+      background: #ffc107;
+      color: #000;
+    }
+
+    .playlist-item:active {
+      transform: scale(0.98);
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    @media (hover: hover) {
+      .playlist-item:hover {
+        background: rgba(255, 255, 255, 0.18);
+        transform: translateX(4px);
+      }
+    }
+
+    .playlist-item.active {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    #player-container {
+      width: 100%;
+      order: -1;
+    }
+
+    @media (min-width: 768px) {
+      #player-container {
+        order: 0;
+      }
+    }
+
+    #player {
+      width: 100%;
+      max-height: clamp(240px, 60vh, 520px);
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      display: block;
+    }
+
+    #status {
+      margin-top: 12px;
+      font-size: clamp(12px, 1.8vw, 14px);
+      color: #d8e7ff;
+      min-height: 20px;
+      text-align: left;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      word-wrap: break-word;
+    }
+
+    #text-output {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      max-height: 180px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      display: none;
+      text-align: left;
+      font-size: clamp(11px, 1.6vw, 13px);
+      font-family: 'Courier New', monospace;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #advertisement {
+      max-height: clamp(360px, 50vh, 520px);
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 14px;
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      #advertisement {
+        display: block;
+      }
+    }
+
+    #advertisement h3 {
+      margin: 0 0 14px 0;
+      font-size: clamp(14px, 2vw, 16px);
+      text-align: center;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      padding-bottom: 8px;
+    }
+
+    #ad-images {
+      position: relative;
+      width: 100%;
+      height: calc(100% - 40px);
+      min-height: 300px;
+    }
+
+    .ad-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: none;
+    }
+
+    .ad-container.active {
+      display: block;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .ad-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    @media (hover: hover) {
+      .ad-container:hover img {
+        transform: scale(1.05);
+      }
+    }
+
+    .buy-button {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      border: 0;
+      border-radius: 999px;
+      padding: clamp(8px, 1.5vw, 12px) clamp(14px, 2vw, 20px);
+      background: linear-gradient(45deg, #28a745, #20c997);
+      color: #fff;
+      font-weight: 700;
+      font-size: clamp(11px, 1.6vw, 13px);
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+      white-space: nowrap;
+      transition: all 0.3s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .buy-button:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+
+    @media (hover: hover) {
+      .buy-button:hover {
+        filter: brightness(1.12);
+        transform: translateX(-50%) translateY(-2px);
+        box-shadow: 0 8px 24px rgba(40, 167, 69, 0.6);
+      }
+    }
+
+    .load-section h1 {
+      margin: 0 0 16px 0;
+      font-size: clamp(20px, 4vw, 28px);
+      text-align: center;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .controls {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+
+    .controls input[type="text"] {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    @media (min-width: 640px) {
+      .controls input[type="text"] {
+        flex: 1 1 300px;
+      }
+    }
+
+    .load-section input,
+    .load-section button {
+      padding: clamp(10px, 1.8vw, 14px) clamp(12px, 2vw, 16px);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: clamp(13px, 1.8vw, 15px);
+      outline: none;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .load-section input[type="file"],
+      .load-section button {
+        width: auto;
+      }
+    }
+
+    .load-section input::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .load-section button {
+      background: linear-gradient(45deg, #007bff, #0056b3);
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.3s ease;
+      touch-action: manipulation;
+    }
+
+    .load-section button:active {
+      transform: scale(0.97);
+    }
+
+    @media (hover: hover) {
+      .load-section button:hover {
+        filter: brightness(1.1);
+        transform: translateY(-2px);
+      }
+    }
+
+    .secondary-btn {
+      background: linear-gradient(45deg, #6c757d, #495057) !important;
+    }
+
+    .verify-btn {
+      background: linear-gradient(45deg, #ffc107, #ff9800) !important;
+    }
+
+    .install-banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(45deg, #007bff, #0056b3);
+      color: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 123, 255, 0.4);
+      display: none;
+      align-items: center;
+      gap: 12px;
+      z-index: 1000;
+      max-width: 90%;
+      animation: slideUp 0.3s ease;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateX(-50%) translateY(100px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(-50%) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .install-banner button {
+      background: white;
+      color: #007bff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .install-banner .close-btn {
+      background: transparent;
+      color: white;
+      padding: 4px 8px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #007bff, #00d4ff);
+      width: 0%;
+      transition: width 0.3s ease;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    footer {
+      max-width: 1200px;
+      margin: 12px auto 0 auto;
+      text-align: center;
+      font-size: clamp(12px, 1.8vw, 14px);
+      opacity: 0.95;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+    }
+
+    @media (hover: hover) {
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+    }
+
+    @supports (padding: max(0px)) {
+      body {
+        padding-left: max(12px, env(safe-area-inset-left));
+        padding-right: max(12px, env(safe-area-inset-right));
+      }
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay"></div>
+
+  <!-- Banner de instalación PWA -->
+  <div id="install-banner" class="install-banner">
+    <span>📱 Instala M3U Player Pro en tu dispositivo</span>
+    <button id="install-btn">Instalar</button>
+    <button class="close-btn" id="close-install">✕</button>
+  </div>
+
+  <div class="container">
+    <div id="playlist-container">
+      <strong>📺 Canales</strong>
+      <div id="playlist"></div>
+    </div>
+
+    <div id="player-container">
+      <video 
+        id="player" 
+        controls 
+        preload="metadata" 
+        playsinline
+        webkit-playsinline
+        x-webkit-airplay="allow"
+        poster="https://via.placeholder.com/1280x720/000/fff?text=M3U+Player+Pro"
+      ></video>
+      <div id="status">Listo para cargar tu lista M3U.</div>
+      <div class="progress-bar" id="progress-bar">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+      <div id="text-output"></div>
+    </div>
+
+    <div id="advertisement">
+      <h3>🛍️ OFERTAS HOT</h3>
+      <div id="ad-images">
+        <div class="ad-container active">
+          <img src="https://i.ebayimg.com/images/g/SY4AAOSwp1tjkR81/s-l1600.webp" alt="Zapatillas Puma" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Zapatillas Puma Speed T42')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/f0YAAOSw-z1jZgzw/s-l1600.webp" alt="Buzo Puma" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Buzo Puma Hoodie XL')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/hcQAAOSw04BjZgzm/s-l1600.webp" alt="Puma Running" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Puma Running Blanco T40')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/OxUAAeSw0PhpFkV9/s-l1600.webp" alt="Buzo Puma Org" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Buzo Puma Original Fit')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/Q0YAAeSwtNZokTP9/s-l1600.webp" alt="Zapatillas eBay" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Zapatillas eBay Q0Y Premium')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/MvQAAeSwCntpF04I/s-l1600.webp" alt="Buzo MvQ" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Buzo MvQ Puma Edición Limitada')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/4YAAAeSw-z5okTJd/s-l1600.webp" alt="Zapatillas 4YAA" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Zapatillas 4YAA Streetwear')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/74e135a7b02e4446bf3dad37012aa6b2_9366/GT9165_01_laydown.jpg" alt="Adidas GT9165" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas GT9165 Negras 2026')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/58890e0561ef41ee9a2bab5000fbe409_9366/FX3631_04_standard.jpg" alt="Adidas FX3631" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas FX3631 Edición Especial')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/d56ea8b6597f48d88741ae8300ef1b5e_9366/GW9195_04_standard.jpg" alt="Adidas GW9195" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas GW9195 Running')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/54330e53db6e4f1e94f0ad18016906a5_9366/H00354_04_standard.jpg" alt="Adidas H00354" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas H00354 Lifestyle')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/3ef811f94b164249860815830c899570_9366/IF9483_00_plp_standard.jpg" alt="Adidas IF9483" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas IF9483 Urbanas')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/4f82ca737acc4c9c92ceacc201579a21_9366/GZ5300_09_standard.jpg" alt="Adidas GZ5300" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas GZ5300 Retro')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/84MAAeSwUGVpKIcU/s-l1600.webp" alt="Zapatillas eBay 84M" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Zapatillas eBay 84M Exclusive')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/6b92bd637a7b4191a72d32e9a04c9ec8_9366/IE6327_04_standard.jpg" alt="Adidas IE6327" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Adidas IE6327 Tech')">Estoy interesado en comprar</button>
+        </div>
+        <div class="ad-container">
+          <img src="https://i.ebayimg.com/images/g/1xAAAeSwOotpUwHL/s-l1600.webp" alt="Zapatillas eBay 1xAA" loading="lazy">
+          <button class="buy-button" onclick="buyProduct('Zapatillas eBay 1xAA Limited')">Estoy interesado en comprar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="load-section">
+    <h1>📺 M3U Player Pro</h1>
+    <div class="controls">
+      <input type="text" id="m3u-url" placeholder="https://iptv-org.github.io/iptv/countries/ec.m3u o http://..." autocomplete="off">
+      <input type="file" id="m3u-file" accept=".m3u,.m3u8,.txt">
+      <button onclick="loadM3U()">🚀 Cargar Lista M3U</button>
+      <button class="verify-btn" onclick="verifyAllLinks()">🔍 Verificar Links</button>
+      <button class="secondary-btn" onclick="clearPlaylist()">🧹 Limpiar</button>
+    </div>
+  </div>
+
+  <footer>
+    <p>&copy; <span id="year"></span> Agustín Pizarro | Guayaquil, Ecuador 🇪🇨</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
