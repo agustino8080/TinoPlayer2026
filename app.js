@@ -18,6 +18,12 @@ const installBtn = document.getElementById('install-btn');
 const closeInstallBtn = document.getElementById('close-install');
 const progressBar = document.getElementById('progress-bar');
 const progressFill = document.getElementById('progress-fill');
+const m3uSelect = document.getElementById('m3u-select');
+
+// URL del repositorio GitHub
+const GITHUB_REPO = 'agustino8080/listam3u';
+const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}/contents`;
+const GITHUB_RAW = `https://raw.githubusercontent.com/${GITHUB_REPO}/main`;
 
 // Detectar plataforma
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -33,6 +39,58 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Cargar listas desde GitHub al iniciar
+window.addEventListener('load', loadGitHubPlaylists);
+
+async function loadGitHubPlaylists() {
+  try {
+    setStatus('⏳ Cargando listas desde GitHub...', true);
+    
+    const response = await fetch(GITHUB_API);
+    if (!response.ok) throw new Error('Error al cargar repositorio');
+    
+    const files = await response.json();
+    const m3uFiles = files.filter(file => 
+      file.name.endsWith('.m3u') || file.name.endsWith('.m3u8') || file.name.endsWith('.txt')
+    );
+    
+    // Limpiar select
+    m3uSelect.innerHTML = '<option value="">🔽 Selecciona una lista M3U</option>';
+    
+    // Agregar archivos encontrados
+    m3uFiles.forEach(file => {
+      const option = document.createElement('option');
+      option.value = file.download_url || `${GITHUB_RAW}/${file.name}`;
+      option.textContent = `📄 ${file.name.replace('.m3u', '').replace('.m3u8', '').replace('.txt', '')}`;
+      m3uSelect.appendChild(option);
+    });
+    
+    if (m3uFiles.length > 0) {
+      setStatus(`✅ ${m3uFiles.length} listas disponibles en el repositorio`);
+    } else {
+      setStatus('⚠️ No se encontraron listas M3U en el repositorio');
+      m3uSelect.innerHTML = '<option value="">⚠️ No hay listas disponibles</option>';
+    }
+    
+    // Cargar playlist guardada si existe
+    try {
+      const savedPlaylist = localStorage.getItem('m3u_playlist');
+      if (savedPlaylist) {
+        currentPlaylist = JSON.parse(savedPlaylist);
+        populatePlaylist(currentPlaylist);
+        setStatus(`✅ ${currentPlaylist.length} canales cargados desde caché`);
+      }
+    } catch (e) {
+      console.warn('No se pudo cargar playlist guardada:', e);
+    }
+    
+  } catch (error) {
+    console.error('Error cargando listas de GitHub:', error);
+    setStatus('❌ Error al cargar listas del repositorio');
+    m3uSelect.innerHTML = '<option value="">❌ Error al cargar listas</option>';
+  }
+}
+
 // PWA: Detectar evento de instalación
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -40,27 +98,21 @@ window.addEventListener('beforeinstallprompt', (e) => {
   installBanner.style.display = 'flex';
 });
 
-// PWA: Botón de instalación
 installBtn.addEventListener('click', async () => {
   if (!deferredPrompt) return;
-  
   deferredPrompt.prompt();
   const { outcome } = await deferredPrompt.userChoice;
-  
   if (outcome === 'accepted') {
     console.log('✅ Usuario aceptó instalar la PWA');
   }
-  
   deferredPrompt = null;
   installBanner.style.display = 'none';
 });
 
-// Cerrar banner de instalación
 closeInstallBtn.addEventListener('click', () => {
   installBanner.style.display = 'none';
 });
 
-// Detectar cuando la app ya está instalada
 window.addEventListener('appinstalled', () => {
   console.log('✅ PWA instalada exitosamente');
   installBanner.style.display = 'none';
@@ -91,7 +143,6 @@ function clearVideo() {
   player.load();
 }
 
-// Validar si es URL válida (http o https)
 function isValidURL(string) {
   try {
     const url = new URL(string);
@@ -101,7 +152,6 @@ function isValidURL(string) {
   }
 }
 
-// Verificar si un link funciona
 async function checkLinkStatus(url, timeout = 5000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
@@ -110,7 +160,7 @@ async function checkLinkStatus(url, timeout = 5000) {
     const response = await fetch(url, {
       method: 'HEAD',
       signal: controller.signal,
-      mode: 'no-cors' // Para evitar problemas CORS en verificación
+      mode: 'no-cors'
     });
     clearTimeout(timeoutId);
     return { status: 'online', url };
@@ -123,7 +173,6 @@ async function checkLinkStatus(url, timeout = 5000) {
   }
 }
 
-// Verificar todos los links de la playlist
 async function verifyAllLinks() {
   if (currentPlaylist.length === 0) {
     alert('Primero carga una lista M3U');
@@ -149,13 +198,11 @@ async function verifyAllLinks() {
     setProgress(progress);
     setStatus(`🔍 Verificando ${i + 1}/${currentPlaylist.length}: ${channel.name}`, true);
     
-    // Marcar como checking
     const item = playlistEl.children[i];
     if (item) {
       item.classList.remove('online', 'offline', 'checking');
       item.classList.add('checking');
       
-      // Añadir o actualizar badge
       let badge = item.querySelector('.status-badge');
       if (!badge) {
         badge = document.createElement('span');
@@ -166,11 +213,9 @@ async function verifyAllLinks() {
       badge.className = 'status-badge checking';
     }
     
-    // Verificar link
     const result = await checkLinkStatus(channel.url, 5000);
     channel.linkStatus = result.status;
     
-    // Actualizar UI
     if (item) {
       item.classList.remove('checking');
       badge.classList.remove('checking');
@@ -198,7 +243,6 @@ async function verifyAllLinks() {
   setProgress(0);
   setStatus(`✅ Verificación completa: ${online} online | ${offline} offline | ${timeout} timeout`);
   
-  // Guardar estado de verificación
   try {
     localStorage.setItem('m3u_playlist', JSON.stringify(currentPlaylist));
   } catch (e) {
@@ -206,24 +250,19 @@ async function verifyAllLinks() {
   }
 }
 
-// Cargar M3U
-function loadM3U() {
-  const m3uURL = document.getElementById('m3u-url').value.trim();
+// Cargar M3U seleccionada
+function loadSelectedM3U() {
+  const selectedURL = m3uSelect.value;
   const m3uFile = document.getElementById('m3u-file').files[0];
 
-  if (m3uURL) {
-    // Validar que sea URL válida
-    if (!isValidURL(m3uURL)) {
-      alert('Por favor, introduce una URL válida que comience con http:// o https://');
-      return;
-    }
-    setStatus('Cargando lista desde URL', true);
-    fetchM3UFromURL(m3uURL);
+  if (selectedURL && selectedURL !== 'loading' && selectedURL !== '') {
+    setStatus('⏳ Cargando lista seleccionada...', true);
+    fetchM3UFromURL(selectedURL);
   } else if (m3uFile) {
-    setStatus('Cargando lista desde archivo', true);
+    setStatus('⏳ Cargando lista desde archivo...', true);
     fetchM3UFromFile(m3uFile);
   } else {
-    alert('Por favor, introduce una URL o selecciona un archivo M3U.');
+    alert('Por favor, selecciona una lista del menú o carga un archivo M3U');
   }
 }
 
@@ -237,12 +276,7 @@ function fetchM3UFromURL(url) {
     .catch(error => {
       console.error('Error fetching M3U from URL:', error);
       setStatus('❌ Error al cargar la lista desde URL.');
-      
-      if (error.message.includes('CORS') || error.message.includes('fetch')) {
-        alert('❌ Error de CORS: El servidor no permite cargar la lista desde tu navegador.\n\n💡 Solución:\n1. Descarga el archivo M3U\n2. Usa el botón "Seleccionar archivo"');
-      } else {
-        alert('❌ Error al cargar la lista M3U desde la URL.\n\n✓ Verifica que sea una URL válida\n✓ Asegúrate que comience con http:// o https://\n✓ O intenta cargar un archivo local');
-      }
+      alert('❌ Error al cargar la lista M3U.\n\nIntenta con otra lista o carga un archivo local.');
     });
 }
 
@@ -287,13 +321,12 @@ function processM3UData(data) {
         linkStatus: 'unknown'
       };
     } else if (!line.startsWith('#')) {
-      // Validar que sea URL válida (http o https)
-      if (channelInfo && isValidURL(line)) {
+      if (channelInfo && (isValidURL(line) || line.includes('/'))) {
         channelInfo.url = line;
         playlist.push({ ...channelInfo });
         channelInfo = null;
       } else if (channelInfo) {
-        console.warn('URL inválida o no soportada:', line);
+        console.warn('URL inválida:', line);
         channelInfo = null;
       }
     }
@@ -301,7 +334,6 @@ function processM3UData(data) {
 
   currentPlaylist = playlist;
   
-  // Guardar en localStorage para persistencia
   try {
     localStorage.setItem('m3u_playlist', JSON.stringify(playlist));
   } catch (e) {
@@ -311,21 +343,21 @@ function processM3UData(data) {
   populatePlaylist(playlist);
 
   if (playlist.length > 0) {
-    setStatus(`✅ Lista cargada: ${playlist.length} canales encontrados.`);
+    setStatus(`✅ Lista cargada: ${playlist.length} canales encontrados`);
     textOutput.style.display = 'block';
     textOutput.textContent = playlist
-      .map((ch, index) => `${index + 1}. ${ch.name} | ${ch.groupTitle} | ${ch.url}`)
+      .map((ch, index) => `${index + 1}. ${ch.name} | ${ch.groupTitle}`)
       .join('\n');
     
     if (isMobile) {
-      setStatus(`✅ ${playlist.length} canales. Toca un canal para reproducir o verifica los links.`);
+      setStatus(`✅ ${playlist.length} canales. Toca un canal para reproducir`);
     } else {
       playVideo(playlist[0].url, 0);
     }
   } else {
-    setStatus('⚠️ No se encontraron canales válidos con URLs http:// o https://');
+    setStatus('⚠️ No se encontraron canales válidos en la lista');
     textOutput.style.display = 'block';
-    textOutput.textContent = 'La lista no contiene canales con URLs válidas (http:// o https://).';
+    textOutput.textContent = 'La lista no contiene canales reproducibles.';
   }
 }
 
@@ -336,7 +368,6 @@ function populatePlaylist(playlist) {
     const channelItem = document.createElement('div');
     channelItem.classList.add('playlist-item');
     
-    // Aplicar estado guardado si existe
     if (item.linkStatus === 'online') {
       channelItem.classList.add('online');
     } else if (item.linkStatus === 'offline' || item.linkStatus === 'timeout') {
@@ -365,7 +396,7 @@ function playVideo(url, index) {
   const channel = currentPlaylist[index];
   if (channel) {
     if (channel.linkStatus === 'offline' || channel.linkStatus === 'timeout') {
-      setStatus(`⚠️ Advertencia: Este canal puede estar offline. Intentando reproducir: ${channel.name}`);
+      setStatus(`⚠️ Advertencia: Este canal puede estar offline. Intentando: ${channel.name}`);
     } else {
       setStatus(`▶️ Reproduciendo: ${channel.name}`, true);
     }
@@ -381,7 +412,7 @@ function playVideo(url, index) {
       })
       .catch((error) => {
         console.error('Playback error:', error);
-        setStatus(`❌ Error: ${channel.name} no disponible. Intenta otro canal.`);
+        setStatus(`❌ Error: ${channel.name} no disponible`);
       });
   }
   else if (isM3U8 && window.Hls && Hls.isSupported()) {
@@ -404,7 +435,7 @@ function playVideo(url, index) {
           setStatus(`▶️ Reproduciendo: ${channel.name}`);
         })
         .catch(() => {
-          setStatus(`⚠️ Toca play para ver: ${channel ? channel.name : 'el canal'}`);
+          setStatus(`⚠️ Toca play para ver: ${channel.name}`);
         });
     });
     
@@ -413,7 +444,7 @@ function playVideo(url, index) {
       if (data.fatal) {
         switch (data.type) {
           case Hls.ErrorTypes.NETWORK_ERROR:
-            setStatus(`❌ Error de red: ${channel.name} - Canal offline o sin conexión`);
+            setStatus(`❌ Error de red: ${channel.name} - Canal offline`);
             currentHls.startLoad();
             break;
           case Hls.ErrorTypes.MEDIA_ERROR:
@@ -435,7 +466,7 @@ function playVideo(url, index) {
         setStatus(`▶️ Reproduciendo: ${channel.name}`);
       })
       .catch(() => {
-        setStatus(`❌ Error: ${channel.name} no disponible. Puede estar offline.`);
+        setStatus(`❌ Error: ${channel.name} no disponible`);
       });
   }
 }
@@ -461,6 +492,7 @@ function clearPlaylist() {
   setStatus('🧹 Lista limpiada.');
   setProgress(0);
   clearVideo();
+  m3uSelect.selectedIndex = 0;
   
   try {
     localStorage.removeItem('m3u_playlist');
@@ -470,7 +502,7 @@ function clearPlaylist() {
 }
 
 function buyProduct(productName) {
-  const phoneNumber = '593967597240';
+  const phoneNumber = '593964597240';
   const message = `Hola, estoy interesado en comprar ${productName}`;
   const whatsappURL = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
   
@@ -481,7 +513,7 @@ function buyProduct(productName) {
   }
 }
 
-// Carrusel de anuncios (solo desktop)
+// Carrusel de anuncios
 function scrollAds() {
   if (!adImages.length) return;
   adImages.forEach(ad => ad.classList.remove('active'));
@@ -494,28 +526,12 @@ if (window.innerWidth >= 1024) {
   scrollAds();
 }
 
-// Cargar última playlist al iniciar
-window.addEventListener('load', () => {
-  try {
-    const savedPlaylist = localStorage.getItem('m3u_playlist');
-    if (savedPlaylist) {
-      currentPlaylist = JSON.parse(savedPlaylist);
-      populatePlaylist(currentPlaylist);
-      setStatus(`✅ ${currentPlaylist.length} canales cargados desde caché.`);
-    }
-  } catch (e) {
-    console.warn('No se pudo cargar playlist guardada:', e);
-  }
-});
-
-// Prevenir scroll automático al reproducir en iOS
 if (isIOS) {
   player.addEventListener('play', function(e) {
     e.preventDefault();
   }, false);
 }
 
-// Cleanup al salir
 window.addEventListener('beforeunload', function() {
   if (currentHls) {
     currentHls.destroy();
