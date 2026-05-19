@@ -9,20 +9,15 @@
   <meta name="description" content="Reproductor M3U profesional para IPTV. Carga listas desde URL o archivo local.">
   <title>M3U Player Pro</title>
   
-  <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
-  
-  <!-- Iconos desde CDN -->
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
   <link rel="icon" type="image/png" sizes="192x192" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
   <link rel="icon" type="image/png" sizes="512x512" href="https://cdn-icons-png.flaticon.com/512/2991/2991148.png">
   
-  <!-- Fuentes -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
   
-  <!-- HLS.js -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   
   <style>
@@ -347,19 +342,20 @@
       }
     }
 
-    .controls input[type="text"] {
+    .controls select {
       flex: 1 1 100%;
       min-width: 0;
     }
 
     @media (min-width: 640px) {
-      .controls input[type="text"] {
+      .controls select {
         flex: 1 1 300px;
       }
     }
 
     .load-section input,
-    .load-section button {
+    .load-section button,
+    .load-section select {
       padding: clamp(10px, 1.8vw, 14px) clamp(12px, 2vw, 16px);
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -368,6 +364,23 @@
       font-size: clamp(13px, 1.8vw, 15px);
       outline: none;
       width: 100%;
+    }
+
+    .load-section select {
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23fff' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+    }
+
+    .load-section select option {
+      background: #1a1a1a;
+      color: #fff;
+      padding: 8px;
     }
 
     @media (min-width: 640px) {
@@ -542,7 +555,6 @@
 <body>
   <div class="overlay"></div>
 
-  <!-- Banner de instalación PWA -->
   <div id="install-banner" class="install-banner">
     <span>📱 Instala M3U Player Pro en tu dispositivo</span>
     <button id="install-btn">Instalar</button>
@@ -565,7 +577,7 @@
         x-webkit-airplay="allow"
         poster="https://via.placeholder.com/1280x720/000/fff?text=M3U+Player+Pro"
       ></video>
-      <div id="status">Listo para cargar tu lista M3U.</div>
+      <div id="status">Selecciona una lista M3U del menú.</div>
       <div class="progress-bar" id="progress-bar">
         <div class="progress-bar-fill" id="progress-fill"></div>
       </div>
@@ -588,56 +600,8 @@
           <button class="buy-button" onclick="buyProduct('Puma Running Blanco T40')">Estoy interesado en comprar</button>
         </div>
         <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/OxUAAeSw0PhpFkV9/s-l1600.webp" alt="Buzo Puma Org" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Buzo Puma Original Fit')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/Q0YAAeSwtNZokTP9/s-l1600.webp" alt="Zapatillas eBay" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Zapatillas eBay Q0Y Premium')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/MvQAAeSwCntpF04I/s-l1600.webp" alt="Buzo MvQ" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Buzo MvQ Puma Edición Limitada')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/4YAAAeSw-z5okTJd/s-l1600.webp" alt="Zapatillas 4YAA" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Zapatillas 4YAA Streetwear')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
           <img src="https://assets.adidas.com/images/74e135a7b02e4446bf3dad37012aa6b2_9366/GT9165_01_laydown.jpg" alt="Adidas GT9165" loading="lazy">
           <button class="buy-button" onclick="buyProduct('Adidas GT9165 Negras 2026')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/58890e0561ef41ee9a2bab5000fbe409_9366/FX3631_04_standard.jpg" alt="Adidas FX3631" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas FX3631 Edición Especial')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/d56ea8b6597f48d88741ae8300ef1b5e_9366/GW9195_04_standard.jpg" alt="Adidas GW9195" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas GW9195 Running')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/54330e53db6e4f1e94f0ad18016906a5_9366/H00354_04_standard.jpg" alt="Adidas H00354" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas H00354 Lifestyle')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/3ef811f94b164249860815830c899570_9366/IF9483_00_plp_standard.jpg" alt="Adidas IF9483" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas IF9483 Urbanas')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/4f82ca737acc4c9c92ceacc201579a21_9366/GZ5300_09_standard.jpg" alt="Adidas GZ5300" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas GZ5300 Retro')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/84MAAeSwUGVpKIcU/s-l1600.webp" alt="Zapatillas eBay 84M" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Zapatillas eBay 84M Exclusive')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://assets.adidas.com/images/w_840,h_840,f_auto,q_auto:sensitive,fl_lossy/6b92bd637a7b4191a72d32e9a04c9ec8_9366/IE6327_04_standard.jpg" alt="Adidas IE6327" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Adidas IE6327 Tech')">Estoy interesado en comprar</button>
-        </div>
-        <div class="ad-container">
-          <img src="https://i.ebayimg.com/images/g/1xAAAeSwOotpUwHL/s-l1600.webp" alt="Zapatillas eBay 1xAA" loading="lazy">
-          <button class="buy-button" onclick="buyProduct('Zapatillas eBay 1xAA Limited')">Estoy interesado en comprar</button>
         </div>
       </div>
     </div>
@@ -646,9 +610,12 @@
   <div class="load-section">
     <h1>📺 M3U Player Pro</h1>
     <div class="controls">
-      <input type="text" id="m3u-url" placeholder="https://iptv-org.github.io/iptv/countries/ec.m3u o http://..." autocomplete="off">
+      <select id="m3u-select">
+        <option value="">🔽 Selecciona una lista M3U</option>
+        <option value="loading">⏳ Cargando listas...</option>
+      </select>
       <input type="file" id="m3u-file" accept=".m3u,.m3u8,.txt">
-      <button onclick="loadM3U()">🚀 Cargar Lista M3U</button>
+      <button onclick="loadSelectedM3U()">🚀 Cargar Lista</button>
       <button class="verify-btn" onclick="verifyAllLinks()">🔍 Verificar Links</button>
       <button class="secondary-btn" onclick="clearPlaylist()">🧹 Limpiar</button>
     </div>
